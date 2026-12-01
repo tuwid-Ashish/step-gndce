@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { FacultyCourseSelector, type CourseOption } from "@/components/faculty-course-selector"
 
 export interface FacultyProjectItem {
   title: string
@@ -51,12 +52,14 @@ export interface FacultyFormData {
   projectsDelivered: FacultyProjectItem[]
   teachesDiploma: boolean
   teachesTraining: boolean
+  courseIds: string[]
   linkedIn?: string
   isActive: boolean
 }
 
 interface FacultyFormProps {
   initialData?: FacultyFormData
+  availableCourses?: CourseOption[]
   onSubmit: (data: FacultyFormData) => Promise<void>
   isSubmitting: boolean
 }
@@ -113,11 +116,12 @@ const defaultValues: FacultyFormData = {
   projectsDelivered: [],
   teachesDiploma: false,
   teachesTraining: false,
+  courseIds: [],
   linkedIn: "",
   isActive: true,
 }
 
-export function FacultyForm({ initialData, onSubmit, isSubmitting }: FacultyFormProps) {
+export function FacultyForm({ initialData, availableCourses = [], onSubmit, isSubmitting }: FacultyFormProps) {
   const [useImageUpload, setUseImageUpload] = useState(false)
   const [imagePreview, setImagePreview] = useState<string | null>(initialData?.photoUrl || null)
   
@@ -682,53 +686,89 @@ export function FacultyForm({ initialData, onSubmit, isSubmitting }: FacultyForm
         {/* Teaching Assignments */}
         <Card>
           <CardHeader>
-            <CardTitle>Teaching Assignments</CardTitle>
+            <CardTitle>Teaching Assignments &amp; Specific Courses</CardTitle>
             <CardDescription>
-              Select the programs this faculty member teaches
+              Select the program types and exact trainings or diplomas this faculty member teaches
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <FormField
-              control={form.control}
-              name="teachesDiploma"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div className="space-y-1 leading-none">
-                    <FormLabel>Diploma Programs</FormLabel>
-                    <FormDescription>
-                      This faculty member teaches in diploma programs
-                    </FormDescription>
-                  </div>
-                </FormItem>
-              )}
-            />
+          <CardContent className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="teachesTraining"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-lg border p-3">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                    <div className="space-y-1 leading-none">
+                      <FormLabel>Industrial Training Programs</FormLabel>
+                      <FormDescription>
+                        This faculty member conducts industrial training programs
+                      </FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
 
-            <FormField
-              control={form.control}
-              name="teachesTraining"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={field.onChange}
-                    />
-                  </FormControl>
-                  <div className="space-y-1 leading-none">
-                    <FormLabel>Industrial Training Programs</FormLabel>
+              <FormField
+                control={form.control}
+                name="teachesDiploma"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-lg border p-3">
+                    <FormControl>
+                      <Checkbox
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
+                    </FormControl>
+                    <div className="space-y-1 leading-none">
+                      <FormLabel>Diploma Programs</FormLabel>
+                      <FormDescription>
+                        This faculty member teaches in diploma programs
+                      </FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {availableCourses.length > 0 && (
+              <FormField
+                control={form.control}
+                name="courseIds"
+                render={({ field }) => (
+                  <FormItem className="pt-2 border-t">
+                    <FormLabel className="text-base font-semibold">
+                      Assign Specific Trainings &amp; Diplomas
+                    </FormLabel>
                     <FormDescription>
-                      This faculty member conducts industrial training programs
+                      Only the courses checked below will be displayed when visitors click &ldquo;View Trainings&rdquo; or &ldquo;View Diplomas&rdquo; on this teacher&apos;s profile.
                     </FormDescription>
-                  </div>
-                </FormItem>
-              )}
-            />
+                    <FormControl>
+                      <FacultyCourseSelector
+                        courses={availableCourses}
+                        selectedCourseIds={field.value || []}
+                        onChange={(newIds) => {
+                          field.onChange(newIds)
+                          const selected = availableCourses.filter((c) => newIds.includes(c.id))
+                          if (selected.some((c) => c.type === "INDUSTRIAL_TRAINING")) {
+                            form.setValue("teachesTraining", true)
+                          }
+                          if (selected.some((c) => c.type === "DIPLOMA")) {
+                            form.setValue("teachesDiploma", true)
+                          }
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
           </CardContent>
         </Card>
 

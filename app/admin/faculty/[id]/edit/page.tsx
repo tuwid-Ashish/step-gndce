@@ -15,13 +15,32 @@ interface EditFacultyPageProps {
 
 export default async function EditFacultyPage({ params }: EditFacultyPageProps) {
   const { id } = await params
-  const faculty = await prisma.faculty.findUnique({
-    where: { id },
-  })
+  const [faculty, availableCourses] = await Promise.all([
+    prisma.faculty.findUnique({
+      where: { id },
+      include: {
+        courses: {
+          select: { id: true },
+        },
+      },
+    }),
+    prisma.course.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        title: true,
+        code: true,
+        type: true,
+        category: true,
+        duration: true,
+      },
+      orderBy: [{ type: "desc" }, { title: "asc" }],
+    }),
+  ])
 
   if (!faculty) {
     notFound()
   }
 
-  return <EditFacultyClient faculty={faculty} />
+  return <EditFacultyClient faculty={faculty} availableCourses={availableCourses} />
 }

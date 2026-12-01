@@ -90,6 +90,16 @@ export async function createFaculty(formData: FormData) {
     const projectsDeliveredJson = formData.get("projectsDelivered") as string
     const projectsDelivered = projectsDeliveredJson ? JSON.parse(projectsDeliveredJson) : undefined
 
+    // Parse assigned course IDs
+    const courseIdsJson = formData.get("courseIds") as string
+    const courseIds: string[] = courseIdsJson ? JSON.parse(courseIdsJson) : []
+    const assignedCourses = courseIds.length > 0
+      ? await prisma.course.findMany({ where: { id: { in: courseIds } }, select: { id: true, type: true } })
+      : []
+
+    const finalTeachesDiploma = teachesDiploma || assignedCourses.some((c) => c.type === "DIPLOMA")
+    const finalTeachesTraining = teachesTraining || assignedCourses.some((c) => c.type === "INDUSTRIAL_TRAINING")
+
     const slug = generateSlug(name)
 
     // Check if slug already exists
@@ -123,16 +133,21 @@ export async function createFaculty(formData: FormData) {
         roleType,
         experience: experience || undefined,
         bio: bio || undefined,
-        teachesDiploma,
-        teachesTraining,
+        teachesDiploma: finalTeachesDiploma,
+        teachesTraining: finalTeachesTraining,
         linkedIn: linkedIn || undefined,
         isActive,
         slug,
+        ...(assignedCourses.length > 0
+          ? { courses: { connect: assignedCourses.map((c) => ({ id: c.id })) } }
+          : {}),
       },
     })
 
     revalidatePath("/faculty")
     revalidatePath("/admin/faculty")
+    revalidatePath("/diplomas")
+    revalidatePath("/industrial-trainings")
 
     return { success: true, faculty }
   } catch (error) {
@@ -188,6 +203,17 @@ export async function updateFaculty(id: string, formData: FormData) {
     const projectsDeliveredJson = formData.get("projectsDelivered") as string
     const projectsDelivered = projectsDeliveredJson ? JSON.parse(projectsDeliveredJson) : undefined
 
+    // Parse assigned course IDs
+    const hasCourseIdsField = formData.has("courseIds")
+    const courseIdsJson = formData.get("courseIds") as string | null
+    const courseIds: string[] = courseIdsJson ? JSON.parse(courseIdsJson) : []
+    const assignedCourses = hasCourseIdsField && courseIds.length > 0
+      ? await prisma.course.findMany({ where: { id: { in: courseIds } }, select: { id: true, type: true } })
+      : []
+
+    const finalTeachesDiploma = teachesDiploma || assignedCourses.some((c) => c.type === "DIPLOMA")
+    const finalTeachesTraining = teachesTraining || assignedCourses.some((c) => c.type === "INDUSTRIAL_TRAINING")
+
     const slug = generateSlug(name)
 
     // Check if slug is taken by another faculty
@@ -222,17 +248,22 @@ export async function updateFaculty(id: string, formData: FormData) {
         roleType,
         experience: experience || undefined,
         bio: bio || undefined,
-        teachesDiploma,
-        teachesTraining,
+        teachesDiploma: finalTeachesDiploma,
+        teachesTraining: finalTeachesTraining,
         linkedIn: linkedIn || undefined,
         isActive,
         slug,
+        ...(hasCourseIdsField
+          ? { courses: { set: assignedCourses.map((c) => ({ id: c.id })) } }
+          : {}),
       },
     })
 
     revalidatePath("/faculty")
     revalidatePath(`/faculty/${slug}`)
     revalidatePath("/admin/faculty")
+    revalidatePath("/diplomas")
+    revalidatePath("/industrial-trainings")
 
     return { success: true, faculty }
   } catch (error) {
@@ -293,5 +324,52 @@ export async function toggleFacultyActive(id: string) {
     // eslint-disable-next-line no-console
     console.error("Error toggling faculty active status:", error)
     return { error: "Failed to update faculty status" }
+  }
+}
+
+export async function updateFacultyCourses(facultyId: string, courseIds: string[]) {
+  try {
+    const session = await auth()
+    if (!session?.user || session.user.role === "CONTENT_EDITOR") {
+      return { error: "Unauthorized" }
+    }
+
+    const validCourses = courseIds.length > 0
+      ? await prisma.course.findMany({
+          where: { id: { in: courseIds } },
+          select: { id: true, type: true },
+        })
+      : []
+
+    const teachesDiploma = validCourses.some((c) => c.type === "DIPLOMA")
+    const teachesTraining = validCourses.some((c) => c.type === "INDUSTRIAL_TRAINING")
+
+    const updated = await prisma.faculty.update({
+      where: { id: facultyId },
+      data: {
+        teachesDiploma,
+        teachesTraining,
+        courses: {
+          set: validCourses.map((c) => ({ id: c.id })),
+        },
+      },
+      include: {
+        courses: {
+          select: { id: true, title: true, code: true, type: true, category: true, duration: true },
+        },
+      },
+    })
+
+    revalidatePath("/faculty")
+    revalidatePath(`/faculty/${updated.slug}`)
+    revalidatePath("/admin/faculty")
+    revalidatePath("/diplomas")
+    revalidatePath("/industrial-trainings")
+
+    return { success: true, faculty: updated }
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error("Error updating faculty courses:", error)
+    return { error: "Failed to update assigned courses" }
   }
 }

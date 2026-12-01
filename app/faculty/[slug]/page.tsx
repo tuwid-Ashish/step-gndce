@@ -48,11 +48,27 @@ export default async function FacultyDetailPage({ params }: FacultyDetailPagePro
   const { slug } = await params
   const faculty = await prisma.faculty.findUnique({
     where: { slug },
+    include: {
+      courses: {
+        where: { isActive: true },
+        select: {
+          id: true,
+          slug: true,
+          title: true,
+          code: true,
+          type: true,
+        },
+        orderBy: { title: "asc" },
+      },
+    },
   })
   
   if (!faculty || !faculty.isActive) {
     notFound()
   }
+
+  const assignedDiplomas = faculty.courses.filter((c) => c.type === "DIPLOMA")
+  const assignedTrainings = faculty.courses.filter((c) => c.type === "INDUSTRIAL_TRAINING")
 
   const breadcrumbItems = [
     { label: "Home", href: "/" },
@@ -228,41 +244,83 @@ export default async function FacultyDetailPage({ params }: FacultyDetailPagePro
                           Program Assignments
                         </h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          {faculty.teachesDiploma && (
-                            <div className="p-4 rounded-lg border bg-brand-50/50 dark:bg-brand-950/20">
-                              <h3 className="font-semibold mb-1 flex items-center gap-2">
-                                <GraduationCap className="h-4 w-4 text-primary" />
-                                Diploma Programs
-                              </h3>
-                              <p className="text-sm text-muted-foreground mb-3">
-                                Teaches comprehensive year-long diploma courses in {faculty.department}.
-                              </p>
-                              <Button variant="outline" size="sm" asChild>
-                                <Link href="/diplomas">View All Diplomas</Link>
-                              </Button>
+                          {(faculty.teachesDiploma || assignedDiplomas.length > 0) && (
+                            <div className="p-4 rounded-lg border bg-brand-50/50 dark:bg-brand-950/20 flex flex-col justify-between gap-3">
+                              <div>
+                                <h3 className="font-semibold mb-1 flex items-center gap-2">
+                                  <GraduationCap className="h-4 w-4 text-primary" />
+                                  Diploma Programs
+                                </h3>
+                                <p className="text-sm text-muted-foreground mb-3">
+                                  {assignedDiplomas.length > 0
+                                    ? `Teaches ${assignedDiplomas.length} assigned diploma course${assignedDiplomas.length === 1 ? "" : "s"} in ${faculty.department}.`
+                                    : `Teaches comprehensive year-long diploma courses in ${faculty.department}.`}
+                                </p>
+                                {assignedDiplomas.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 mb-3">
+                                    {assignedDiplomas.map((course) => (
+                                      <Link key={course.id} href={`/diplomas/${course.slug}`}>
+                                        <Badge variant="outline" className="hover:bg-primary/10 transition-colors cursor-pointer">
+                                          {course.code} &ndash; {course.title}
+                                        </Badge>
+                                      </Link>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                              <div>
+                                <Button variant="outline" size="sm" asChild>
+                                  <Link href={`/diplomas?faculty=${faculty.slug}`}>
+                                    View Diplomas{assignedDiplomas.length > 0 ? ` (${assignedDiplomas.length})` : ""}
+                                  </Link>
+                                </Button>
+                              </div>
                             </div>
                           )}
 
-                          {faculty.teachesTraining && (
-                            <div className="p-4 rounded-lg border bg-brand-50/50 dark:bg-brand-950/20">
-                              <h3 className="font-semibold mb-1 flex items-center gap-2">
-                                <Briefcase className="h-4 w-4 text-primary" />
-                                Industrial Training Programs
-                              </h3>
-                              <p className="text-sm text-muted-foreground mb-3">
-                                Conducts intensive industrial training and hands-on laboratory workshops.
-                              </p>
-                              <Button variant="outline" size="sm" asChild>
-                                <Link href="/industrial-trainings">View All Trainings</Link>
-                              </Button>
+                          {(faculty.teachesTraining || assignedTrainings.length > 0) && (
+                            <div className="p-4 rounded-lg border bg-brand-50/50 dark:bg-brand-950/20 flex flex-col justify-between gap-3">
+                              <div>
+                                <h3 className="font-semibold mb-1 flex items-center gap-2">
+                                  <Briefcase className="h-4 w-4 text-primary" />
+                                  Industrial Training Programs
+                                </h3>
+                                <p className="text-sm text-muted-foreground mb-3">
+                                  {assignedTrainings.length > 0
+                                    ? `Conducts ${assignedTrainings.length} assigned industrial training program${assignedTrainings.length === 1 ? "" : "s"}.`
+                                    : "Conducts intensive industrial training and hands-on laboratory workshops."}
+                                </p>
+                                {assignedTrainings.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 mb-3">
+                                    {assignedTrainings.map((course) => (
+                                      <Link key={course.id} href={`/industrial-trainings/${course.slug}`}>
+                                        <Badge variant="outline" className="hover:bg-primary/10 transition-colors cursor-pointer">
+                                          {course.code} &ndash; {course.title}
+                                        </Badge>
+                                      </Link>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                              <div>
+                                <Button variant="outline" size="sm" asChild>
+                                  <Link href={`/industrial-trainings?faculty=${faculty.slug}`}>
+                                    View Trainings{assignedTrainings.length > 0 ? ` (${assignedTrainings.length})` : ""}
+                                  </Link>
+                                </Button>
+                              </div>
                             </div>
                           )}
 
-                          {!faculty.teachesDiploma && !faculty.teachesTraining && validTeaching.length === 0 && (
-                            <p className="text-muted-foreground italic col-span-2">
-                              Teaching program details coming soon...
-                            </p>
-                          )}
+                          {!faculty.teachesDiploma &&
+                            !faculty.teachesTraining &&
+                            assignedDiplomas.length === 0 &&
+                            assignedTrainings.length === 0 &&
+                            validTeaching.length === 0 && (
+                              <p className="text-muted-foreground italic col-span-2">
+                                Teaching program details coming soon...
+                              </p>
+                            )}
                         </div>
                       </div>
                     </CardContent>

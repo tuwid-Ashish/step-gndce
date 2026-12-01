@@ -37,6 +37,7 @@ model Course {
   updatedAt   DateTime       @updatedAt
   category    CourseCategory @default(CS_IT)
   results     Result[]
+  faculties   Faculty[]      @relation("FacultyCourses")
 
   @@map("courses")
 }
@@ -64,6 +65,7 @@ model Faculty {
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  courses         Course[] @relation("FacultyCourses")
 
   @@map("faculty")
 }

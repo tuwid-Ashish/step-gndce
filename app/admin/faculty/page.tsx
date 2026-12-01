@@ -2,8 +2,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { FacultyList } from "@/components/faculty-list"
+import { FacultyCourseManager } from "@/components/faculty-course-manager"
 import { prisma } from "@/lib/prisma"
-import { Plus, Users } from "lucide-react"
+import { Plus, Users, BookOpen } from "lucide-react"
 import Link from "next/link"
 
 export const metadata = {
@@ -12,21 +13,44 @@ export const metadata = {
 }
 
 export default async function AdminFacultyPage() {
-  const allFaculty = await prisma.faculty.findMany({
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      designation: true,
-      department: true,
-      email: true,
-      teachesDiploma: true,
-      teachesTraining: true,
-      roleType: true,
-      isActive: true,
-    },
-  })
+  const [allFaculty, availableCourses] = await Promise.all([
+    prisma.faculty.findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        designation: true,
+        department: true,
+        email: true,
+        teachesDiploma: true,
+        teachesTraining: true,
+        roleType: true,
+        isActive: true,
+        courses: {
+          select: {
+            id: true,
+            title: true,
+            code: true,
+            type: true,
+          },
+          orderBy: [{ type: "desc" }, { title: "asc" }],
+        },
+      },
+    }),
+    prisma.course.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        title: true,
+        code: true,
+        type: true,
+        category: true,
+        duration: true,
+      },
+      orderBy: [{ type: "desc" }, { title: "asc" }],
+    }),
+  ])
 
   const activeFaculty = allFaculty.filter((f) => f.isActive)
   const diplomaFaculty = allFaculty.filter((f) => f.teachesDiploma)
@@ -40,7 +64,7 @@ export default async function AdminFacultyPage() {
         <div>
           <h1 className="text-3xl font-bold">Faculty Management</h1>
           <p className="text-muted-foreground mt-2">
-            Manage faculty members, instructors, and their teaching assignments
+            Manage faculty members, instructors, and their assigned trainings &amp; diplomas
           </p>
         </div>
         <Button asChild>
@@ -103,10 +127,10 @@ export default async function AdminFacultyPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Users className="h-5 w-5" />
-            Faculty Members
+            Faculty Members &amp; Course Assignments
           </CardTitle>
           <CardDescription>
-            View and manage all faculty members and instructors
+            View all members or switch to &ldquo;Course Assignments&rdquo; to selectively edit trainings and diplomas for every teacher
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -114,6 +138,10 @@ export default async function AdminFacultyPage() {
             <TabsList className="flex flex-wrap">
               <TabsTrigger value="all">
                 All ({allFaculty.length})
+              </TabsTrigger>
+              <TabsTrigger value="assignments" className="gap-1.5">
+                <BookOpen className="h-3.5 w-3.5" />
+                Course Assignments
               </TabsTrigger>
               <TabsTrigger value="active">
                 Active ({activeFaculty.length})
@@ -124,36 +152,43 @@ export default async function AdminFacultyPage() {
               <TabsTrigger value="staff">
                 Staff ({staffMembers.length})
               </TabsTrigger>
-              <TabsTrigger value="diploma">
-                Diploma ({diplomaFaculty.length})
-              </TabsTrigger>
               <TabsTrigger value="training">
                 Training ({trainingFaculty.length})
+              </TabsTrigger>
+              <TabsTrigger value="diploma">
+                Diploma ({diplomaFaculty.length})
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="all" className="mt-6">
-              <FacultyList faculty={allFaculty} />
+              <FacultyList faculty={allFaculty} availableCourses={availableCourses} />
+            </TabsContent>
+
+            <TabsContent value="assignments" className="mt-6">
+              <FacultyCourseManager
+                faculty={allFaculty}
+                availableCourses={availableCourses}
+              />
             </TabsContent>
 
             <TabsContent value="active" className="mt-6">
-              <FacultyList faculty={activeFaculty} />
+              <FacultyList faculty={activeFaculty} availableCourses={availableCourses} />
             </TabsContent>
 
             <TabsContent value="trainers" className="mt-6">
-              <FacultyList faculty={trainers} />
+              <FacultyList faculty={trainers} availableCourses={availableCourses} />
             </TabsContent>
 
             <TabsContent value="staff" className="mt-6">
-              <FacultyList faculty={staffMembers} />
-            </TabsContent>
-
-            <TabsContent value="diploma" className="mt-6">
-              <FacultyList faculty={diplomaFaculty} />
+              <FacultyList faculty={staffMembers} availableCourses={availableCourses} />
             </TabsContent>
 
             <TabsContent value="training" className="mt-6">
-              <FacultyList faculty={trainingFaculty} />
+              <FacultyList faculty={trainingFaculty} availableCourses={availableCourses} />
+            </TabsContent>
+
+            <TabsContent value="diploma" className="mt-6">
+              <FacultyList faculty={diplomaFaculty} availableCourses={availableCourses} />
             </TabsContent>
           </Tabs>
         </CardContent>

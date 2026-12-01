@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { FacultyForm, type FacultyFormData } from "@/components/faculty-form"
+import { type CourseOption } from "@/components/faculty-course-selector"
 import { updateFaculty } from "@/app/actions/faculty"
 import { toast } from "sonner"
 
@@ -27,12 +28,14 @@ interface EditFacultyClientProps {
     projectsDelivered?: any
     teachesDiploma: boolean
     teachesTraining: boolean
+    courses?: { id: string }[]
     linkedIn: string | null
     isActive: boolean
   }
+  availableCourses: CourseOption[]
 }
 
-export function EditFacultyClient({ faculty }: EditFacultyClientProps) {
+export function EditFacultyClient({ faculty, availableCourses }: EditFacultyClientProps) {
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -53,6 +56,7 @@ export function EditFacultyClient({ faculty }: EditFacultyClientProps) {
     projectsDelivered: Array.isArray(faculty.projectsDelivered) ? faculty.projectsDelivered : [],
     teachesDiploma: faculty.teachesDiploma,
     teachesTraining: faculty.teachesTraining,
+    courseIds: faculty.courses?.map((c) => c.id) || [],
     linkedIn: faculty.linkedIn || "",
     isActive: faculty.isActive,
   }
@@ -78,6 +82,7 @@ export function EditFacultyClient({ faculty }: EditFacultyClientProps) {
       formData.append("bio", data.bio || "")
       formData.append("teachesDiploma", String(data.teachesDiploma))
       formData.append("teachesTraining", String(data.teachesTraining))
+      formData.append("courseIds", JSON.stringify(data.courseIds || []))
       formData.append("linkedIn", data.linkedIn || "")
       formData.append("isActive", String(data.isActive))
       
@@ -115,6 +120,7 @@ export function EditFacultyClient({ faculty }: EditFacultyClientProps) {
 
       <FacultyForm 
         initialData={initialData} 
+        availableCourses={availableCourses}
         onSubmit={handleSubmit} 
         isSubmitting={isSubmitting} 
       />
